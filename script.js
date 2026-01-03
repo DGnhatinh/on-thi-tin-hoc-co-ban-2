@@ -17,12 +17,13 @@ generateBtn.onclick = async () => {
         return;
     }
 
-    statusMsg.innerText = "⏳ Đang kết nối AI... Vui lòng đợi trong giây lát.";
+    statusMsg.innerHTML = "⏳ Đang kết nối AI... (Quá trình này có thể mất 15 giây)";
     
     try {
         const text = await file.text();
         
-        const url = `https://generativelanguage.googleapis.com/v1/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
+        // Sử dụng endpoint chuẩn nhất hiện tại
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
 
         const response = await fetch(url, {
             method: 'POST',
@@ -30,9 +31,10 @@ generateBtn.onclick = async () => {
             body: JSON.stringify({
                 contents: [{
                     parts: [{
-                        text: `Bạn là giáo viên. Đọc văn bản này: "${text}". 
-                        Hãy tạo 5 câu hỏi trắc nghiệm khách quan. Trả về duy nhất một mảng JSON (không kèm văn bản giải thích ngoài lề), cấu trúc: 
-                        [{"question": "Nội dung câu hỏi?", "options": ["A","B","C","D"], "answer": 0, "explanation": "Giải thích tại sao chọn đáp án này"}]`
+                        text: `Dựa vào văn bản sau: "${text.substring(0, 10000)}". 
+                        Hãy soạn 5 câu hỏi trắc nghiệm. 
+                        Trả về duy nhất định dạng mảng JSON (không có markdown, không có chữ thừa), cấu trúc:
+                        [{"question": "câu hỏi?", "options": ["A","B","C","D"], "answer": 0, "explanation": "vì sao đúng"}]`
                     }]
                 }]
             })
@@ -40,34 +42,45 @@ generateBtn.onclick = async () => {
 
         const data = await response.json();
 
-        if (!response.ok || data.error) {
-            const errorMsg = data.error ? data.error.message : "Lỗi kết nối API (404/500)";
-            throw new Error(errorMsg);
+        // 1. Kiểm tra nếu phản hồi từ Google có lỗi
+        if (data.error) {
+            throw new Error(`Google API báo lỗi: ${data.error.message} (Mã: ${data.error.status})`);
         }
 
-        if (data.candidates && data.candidates[0].content && data.candidates[0].content.parts) {
-            const aiText = data.candidates[0].content.parts[0].text;
-            const jsonMatch = aiText.match(/\[[\s\S]*\]/);
-            
-            if (jsonMatch) {
-                quizData = JSON.parse(jsonMatch[0]);
-                startQuiz();
-            } else {
-                throw new Error("AI trả về dữ liệu không đúng định dạng JSON.");
-            }
-        } else {
-            throw new Error("Không nhận được phản hồi từ AI.");
+        // 2. Kiểm tra nếu không có câu hỏi nào được tạo
+        if (!data.candidates || !data.candidates[0].content) {
+            throw new Error("AI không thể đọc hiểu tài liệu này. Hãy thử file ngắn gọn hơn.");
         }
+
+        const aiText = data.candidates[0].content.parts[0].text;
+        
+        // 3. Trích xuất JSON bằng RegExp để tránh các đoạn chữ thừa của AI
+        const jsonMatch = aiText.match(/\[[\s\S]*\]/);
+        if (!jsonMatch) {
+            throw new Error("Dữ liệu AI trả về không đúng định dạng trắc nghiệm.");
+        }
+
+        quizData = JSON.parse(jsonMatch[0]);
+        
+        if (quizData.length === 0) throw new Error("Mảng câu hỏi bị trống.");
+
+        startQuiz();
 
     } catch (e) {
-        statusMsg.innerHTML = `<span style="color: #ef4444;">❌ Lỗi: ${e.message}</span>`;
-        console.error("Chi tiết lỗi:", e);
+        // Hiển thị lỗi ngay trên màn hình để bạn dễ đọc
+        statusMsg.innerHTML = `<div style="background: #450a0a; border: 1px solid #ef4444; padding: 10px; border-radius: 8px; margin-top: 10px; color: #fca5a5;">
+            <b>❌ Lỗi:</b> ${e.message}<br>
+            <small>Gợi ý: Kiểm tra lại API Key hoặc dán tài liệu vào file .txt mới.</small>
+        </div>`;
+        console.error("Lỗi chi tiết:", e);
     }
 };
 
 function startQuiz() {
     setupArea.classList.add('hidden');
     quizArea.classList.remove('hidden');
+    currentIdx = 0;
+    score = 0;
     showQuestion();
 }
 
@@ -75,10 +88,12 @@ function showQuestion() {
     const q = quizData[currentIdx];
     document.getElementById('progress').innerText = `Câu hỏi ${currentIdx + 1}/${quizData.length}`;
     document.getElementById('question-text').innerText = q.question;
+    
     const container = document.getElementById('options-container');
     container.innerHTML = '';
     document.getElementById('explanation-container').classList.add('hidden');
     document.getElementById('next-btn').classList.add('hidden');
+
     q.options.forEach((opt, i) => {
         const btn = document.createElement('button');
         btn.innerText = opt;
@@ -91,6 +106,7 @@ function showQuestion() {
 function selectOption(btn, selected, correct, exp) {
     const allBtns = document.querySelectorAll('.option-btn');
     allBtns.forEach(b => b.style.pointerEvents = 'none');
+
     if (selected === correct) {
         btn.classList.add('correct');
         score++;
@@ -98,6 +114,7 @@ function selectOption(btn, selected, correct, exp) {
         btn.classList.add('wrong');
         allBtns[correct].classList.add('correct');
     }
+
     document.getElementById('explanation-text').innerText = exp;
     document.getElementById('explanation-container').classList.remove('hidden');
     document.getElementById('next-btn').classList.remove('hidden');
@@ -105,13 +122,16 @@ function selectOption(btn, selected, correct, exp) {
 
 document.getElementById('next-btn').onclick = () => {
     currentIdx++;
-    if (currentIdx < quizData.length) showQuestion();
-    else showFinalResult();
+    if (currentIdx < quizData.length) {
+        showQuestion();
+    } else {
+        showFinalResult();
+    }
 };
 
 function showFinalResult() {
     quizArea.classList.add('hidden');
     resultArea.classList.remove('hidden');
     document.getElementById('final-score').innerText = `${score}/${quizData.length}`;
-    document.getElementById('result-message').innerText = score >= quizData.length / 2 ? "Tuyệt vời!" : "Cố gắng hơn nhé!";
+    document.getElementById('result-message').innerText = score >= quizData.length / 2 ? "Rất tốt!" : "Hãy cố gắng ôn tập thêm nhé!";
 }
