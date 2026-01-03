@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ôn thi Triết học</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+
+    <div class="background-overlay"></div>
+
+    <div class="container">
+        <div id="setup-area" class="glass-card">
+            <h1 class="title">Chinh phục Triết học</h1>
+            <p class="subtitle">Nền tảng ôn thi tự động với sự hỗ trợ của AI</p>
+            
+            <div class="input-group">
+                <label>Gemini API Key</label>
+                <input type="password" id="api-key" placeholder="Dán API Key của bạn vào đây...">
+            </div>
+
+            <div class="input-group">
+                <label>Tài liệu ôn tập (.txt)</label>
+                <input type="file" id="file-input" accept=".txt">
+                <small>Lưu ý: Copy nội dung tài liệu vào file Notepad (.txt) rồi tải lên.</small>
+            </div>
+
+            <button id="generate-btn" class="main-btn">Bắt đầu tạo câu hỏi ✨</button>
+            <p id="status" class="status-msg"></p>
+        </div>
+
+        <div id="quiz-area" class="glass-card hidden">
+            <div class="quiz-header">
+                <span id="progress">Câu hỏi 1/5</span>
+            </div>
+            
+            <h2 id="question-text">Câu hỏi sẽ hiển thị ở đây?</h2>
+            
+            <div id="options-container" class="options-grid">
+                </div>
+
+            <div id="explanation-container" class="explanation-box hidden">
+                <h3>💡 Giải thích:</h3>
+                <p id="explanation-text"></p>
+            </div>
+
+            <button id="next-btn" class="main-btn hidden">Câu tiếp theo →</button>
+        </div>
+
+        <div id="result-area" class="glass-card hidden">
+            <h2 class="title">Kết quả bài thi</h2>
+            <div class="score-circle">
+                <span id="final-score">0/0</span>
+            </div>
+            <p id="result-message"></p>
+            <button onclick="location.reload()" class="main-btn">Làm bộ đề mới</button>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
